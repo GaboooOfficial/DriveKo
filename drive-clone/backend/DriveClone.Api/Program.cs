@@ -1,3 +1,6 @@
+using Amazon.Runtime;
+using Amazon.S3;
+using Amazon.S3.Model;
 using System.Threading.RateLimiting;
 using DriveClone.Api.Auth;
 using DriveClone.Api.Data;
@@ -46,6 +49,20 @@ builder.Services.AddRateLimiter(options =>
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
 });
 
+// The connection to Cloudflare R2, where the files are stored.
+builder.Services.AddSingleton<IAmazonS3>(services =>
+{
+    var config = services.GetRequiredService<IConfiguration>();
+    return new AmazonS3Client(
+        new BasicAWSCredentials(config["R2:AccessKeyId"], config["R2:SecretAccessKey"]),
+        new AmazonS3Config
+        {
+            ServiceURL = config["R2:Endpoint"],
+            AuthenticationRegion = "auto",
+            ForcePathStyle = true
+        });
+});
+
 var app = builder.Build();
 
 // Stops the app at startup if the JWT key is missing, not at the first login.
@@ -78,5 +95,22 @@ app.MapGet("/api/health", async (AppDbContext db, ILogger<Program> logger, Cance
         return Results.Json(new { status = "error", database = "not connected" }, statusCode: 503);
     }
 });
+
+// Checks the R2 settings. It only exists on your own computer, not on the live site.
+if (app.Environment.IsDevelopment())
+{
+    app.MapGet("/api/health/storage", async (IAmazonS3 r2, IConfiguration config) =>
+    {
+        try
+        {
+            await r2.ListObjectsV2Async(new ListObjectsV2Request { BucketName = config["R2:BucketName"], MaxKeys = 1 });
+            return Results.Ok(new { status = "ok", storage = "connected" });
+        }
+        catch (Exception ex)
+        {
+            return Results.Json(new { status = "error", reason = ex.Message }, statusCode: 503);
+        }
+    });
+}
 
 app.Run();
