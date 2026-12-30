@@ -1,4 +1,10 @@
+using System.Threading.RateLimiting;
+using DriveClone.Api.Auth;
 using DriveClone.Api.Data;
+using DriveClone.Api.Models;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -10,7 +16,53 @@ var connectionString = builder.Configuration.GetConnectionString("Database")
 
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
 
+builder.Services.AddValidation();
+builder.Services.AddProblemDetails();
+builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
+builder.Services.AddSingleton<TokenService>();
+
+// One object both queues the emails and sends them in the background.
+builder.Services.AddHttpClient();
+builder.Services.AddSingleton<PasswordResetEmails>();
+builder.Services.AddHostedService(services => services.GetRequiredService<PasswordResetEmails>());
+
+// Endpoints with RequireAuthorization() need a valid access token.
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<TokenService>((options, tokens) =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = tokens.ValidationParameters;
+    });
+builder.Services.AddAuthorization();
+
+// Each IP address gets 10 auth requests a minute, which slows down password guessing.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(AuthEndpoints.RateLimitPolicy, http =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+});
+
 var app = builder.Build();
+
+// Stops the app at startup if the JWT key is missing, not at the first login.
+app.Services.GetRequiredService<TokenService>();
+
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    // A request with broken JSON is the client's mistake (400), not a server error (500).
+    StatusCodeSelector = ex => ex is BadHttpRequestException bad
+        ? bad.StatusCode
+        : StatusCodes.Status500InternalServerError
+});
+app.UseStatusCodePages();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapAuthEndpoints();
 
 // Runs a real query, so it fails if Supabase cannot be reached.
 app.MapGet("/api/health", async (AppDbContext db, ILogger<Program> logger, CancellationToken ct) =>
