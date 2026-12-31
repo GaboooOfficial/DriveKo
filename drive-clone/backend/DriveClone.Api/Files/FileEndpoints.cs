@@ -27,8 +27,8 @@ public static class FileEndpoints
         files.MapPost("/", SaveFile);
         files.MapGet("/", ListFiles);
         files.MapGet("/{id:guid}/url", GetFileUrl);
-        //files.MapPatch("/{id:guid}", RenameFile);
-        //files.MapDelete("/{id:guid}", DeleteFile);
+        files.MapPatch("/{id:guid}", RenameFile);
+        files.MapDelete("/{id:guid}", DeleteFile);
     }
 
     private static async Task<IResult> ListFiles(
@@ -56,11 +56,6 @@ public static class FileEndpoints
         {
             return Results.Problem("File not found.", statusCode: 404);
         }
-
-        // 1. Get the logged-in user's ID.
-        // 2. Find the file with this id that belongs to this user. Call it "file".
-        // 3. If there isn't one, return 404.
-
         // "attachment" saves the file, and "inline" opens it in the browser.
         var disposition = new ContentDispositionHeaderValue(download ? "attachment" : "inline");
         disposition.SetHttpFileName(file.FileName);
@@ -73,34 +68,49 @@ public static class FileEndpoints
             Expires = DateTime.UtcNow.AddMinutes(10),
             ResponseHeaderOverrides = { ContentDisposition = disposition.ToString() }
         });
-
-        // 4. Return 200 with a FileUrlResponse.
         return Results.Ok(new FileUrlResponse(url));
     }
 
-   /* private static async Task<IResult> RenameFile(
+    private static async Task<IResult> RenameFile(
     Guid id, RenameFileRequest request, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
-{
-    // 1. Get the user ID, find the file, return 404 if it's missing.
-    // 2. Set file.FileName to the new name, and file.UpdatedAt to now.
-    // 3. Save.
-    // 4. Return 200 with a FileResponse.
-}
+    {
+        // Find the file, but only if this user owns it.
+        var userId = user.GetUserId();
+        var file = await db.Files.SingleOrDefaultAsync(f => f.Id == id && f.OwnerId == userId, ct);
+        if (file is null)
+        {
+            return Results.Problem("File not found.", statusCode: 404);
+        }
+        // Change the row, then save it.
+        file.FileName = request.FileName;
+        file.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
 
-private static async Task<IResult> DeleteFile(
-    Guid id, ClaimsPrincipal user, AppDbContext db,
-    IAmazonS3 r2, IConfiguration config, CancellationToken ct)
-{
-    // 1. Get the user ID, find the file, return 404 if it's missing.
-    // 2. Remove the row and save.
-    // 3. Delete the file from R2.
-    // 4. Return 204.
-}*/
+        return Results.Ok(new FileResponse(
+            file.Id, file.FileName, file.ContentType, file.SizeBytes, file.CreatedAt, file.UpdatedAt));
+    }
+
+    private static async Task<IResult> DeleteFile(
+        Guid id, ClaimsPrincipal user, AppDbContext db,
+        IAmazonS3 r2, IConfiguration config, CancellationToken ct)
+    {
+        var userId = user.GetUserId();
+        var file = await db.Files.SingleOrDefaultAsync(f => f.Id == id && f.OwnerId == userId, ct);
+        if (file is null)
+        {
+            return Results.Problem("File not found.", statusCode: 404);
+        }
+        db.Files.Remove(file);
+        await db.SaveChangesAsync(ct);
+
+        await r2.DeleteObjectAsync(config["R2:BucketName"], file.ObjectKey, ct);
+
+        return Results.NoContent();
+    }
     private static async Task<IResult> SaveFile(
     SaveFileRequest request, ClaimsPrincipal user, AppDbContext db,
     IAmazonS3 r2, IConfiguration config, CancellationToken ct)
     {
-        // 1. Build the same key again from the logged-in user's ID and request.UploadId.
         var userId = user.GetUserId();
         var key = $"{userId}/{request.UploadId}";
         var bucketName = config["R2:BucketName"];
@@ -114,20 +124,15 @@ private static async Task<IResult> DeleteFile(
             return Results.Problem("The file was not uploaded.", statusCode: 400);
         }
 
-        // 2. If details.ContentLength is over MaxFileSize, delete the file from R2 and return 400.
         if (details.ContentLength > MaxFileSize)
         {
             await r2.DeleteObjectAsync(bucketName, key, ct);
             return Results.Problem("File exceeds maximum size of 100 MB.", statusCode: 400);
         }
-
-        // 3. If a row with this ObjectKey already exists, return 409.
         if (await db.Files.AnyAsync(f => f.ObjectKey == key, ct))
         {
             return Results.Problem("This file is already saved.", statusCode: 409);
         }
-
-        // 4. Create a StoredFile, add it to db.Files and save.
         var now = DateTime.UtcNow;
         var storedFile = new StoredFile
         {
@@ -143,8 +148,6 @@ private static async Task<IResult> DeleteFile(
 
         db.Files.Add(storedFile);
         await db.SaveChangesAsync(ct);
-
-        // 5. Return 201 with a FileResponse.
         return Results.Json(new FileResponse(
             storedFile.Id,
             storedFile.FileName,
@@ -158,12 +161,12 @@ private static async Task<IResult> DeleteFile(
     private static IResult CreateUploadUrl(
         UploadUrlRequest request, ClaimsPrincipal user, IAmazonS3 r2, IConfiguration config)
     {
-        // 1. Make a random upload ID.
+
         var uploadId = Guid.NewGuid();
-        // 2. Build the object key: userId/uploadId.
+
         var userId = user.GetUserId();
         var key = $"{userId}/{uploadId}";
-        // 3. Ask R2 for a PUT link that expires in 10 minutes.
+
         var bucketName = config["R2:BucketName"];
         var url = r2.GetPreSignedURL(new GetPreSignedUrlRequest
         {
@@ -173,7 +176,7 @@ private static async Task<IResult> DeleteFile(
             ContentType = request.ContentType,
             Expires = DateTime.UtcNow.AddMinutes(10)
         });
-        // 4. Return the upload ID and the link.
+
         return Results.Ok(new UploadUrlResponse(uploadId, url));
     }
     public record SaveFileRequest(
