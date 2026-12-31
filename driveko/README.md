@@ -1,4 +1,4 @@
-# Drive clone
+# DriveKo
 
 A web app where users log in, then upload, view, download and delete their own files.
 
