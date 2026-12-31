@@ -4,6 +4,7 @@ using Amazon.S3.Model;
 using System.Threading.RateLimiting;
 using DriveClone.Api.Auth;
 using DriveClone.Api.Data;
+using DriveClone.Api.Files;
 using DriveClone.Api.Models;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -80,6 +81,7 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapAuthEndpoints();
+app.MapFileEndpoints();
 
 // Runs a real query, so it fails if Supabase cannot be reached.
 app.MapGet("/api/health", async (AppDbContext db, ILogger<Program> logger, CancellationToken ct) =>
