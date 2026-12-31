@@ -7,6 +7,7 @@ using System.Net;
 using DriveClone.Api.Data;
 using DriveClone.Api.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Net.Http.Headers;
 
 namespace DriveClone.Api.Files;
 
@@ -25,6 +26,9 @@ public static class FileEndpoints
         files.MapPost("/upload-url", CreateUploadUrl);
         files.MapPost("/", SaveFile);
         files.MapGet("/", ListFiles);
+        files.MapGet("/{id:guid}/url", GetFileUrl);
+        //files.MapPatch("/{id:guid}", RenameFile);
+        //files.MapDelete("/{id:guid}", DeleteFile);
     }
 
     private static async Task<IResult> ListFiles(
@@ -42,6 +46,56 @@ public static class FileEndpoints
         return Results.Ok(files);
     }
 
+    private static async Task<IResult> GetFileUrl(
+    Guid id, ClaimsPrincipal user, AppDbContext db,
+    IAmazonS3 r2, IConfiguration config, CancellationToken ct, bool download = false)
+    {
+        var userId = user.GetUserId();
+        var file = await db.Files.SingleOrDefaultAsync(f => f.Id == id && f.OwnerId == userId, ct);
+        if (file is null)
+        {
+            return Results.Problem("File not found.", statusCode: 404);
+        }
+
+        // 1. Get the logged-in user's ID.
+        // 2. Find the file with this id that belongs to this user. Call it "file".
+        // 3. If there isn't one, return 404.
+
+        // "attachment" saves the file, and "inline" opens it in the browser.
+        var disposition = new ContentDispositionHeaderValue(download ? "attachment" : "inline");
+        disposition.SetHttpFileName(file.FileName);
+
+        var url = r2.GetPreSignedURL(new GetPreSignedUrlRequest
+        {
+            BucketName = config["R2:BucketName"],
+            Key = file.ObjectKey,
+            Verb = HttpVerb.GET,
+            Expires = DateTime.UtcNow.AddMinutes(10),
+            ResponseHeaderOverrides = { ContentDisposition = disposition.ToString() }
+        });
+
+        // 4. Return 200 with a FileUrlResponse.
+        return Results.Ok(new FileUrlResponse(url));
+    }
+
+   /* private static async Task<IResult> RenameFile(
+    Guid id, RenameFileRequest request, ClaimsPrincipal user, AppDbContext db, CancellationToken ct)
+{
+    // 1. Get the user ID, find the file, return 404 if it's missing.
+    // 2. Set file.FileName to the new name, and file.UpdatedAt to now.
+    // 3. Save.
+    // 4. Return 200 with a FileResponse.
+}
+
+private static async Task<IResult> DeleteFile(
+    Guid id, ClaimsPrincipal user, AppDbContext db,
+    IAmazonS3 r2, IConfiguration config, CancellationToken ct)
+{
+    // 1. Get the user ID, find the file, return 404 if it's missing.
+    // 2. Remove the row and save.
+    // 3. Delete the file from R2.
+    // 4. Return 204.
+}*/
     private static async Task<IResult> SaveFile(
     SaveFileRequest request, ClaimsPrincipal user, AppDbContext db,
     IAmazonS3 r2, IConfiguration config, CancellationToken ct)
@@ -129,6 +183,6 @@ public static class FileEndpoints
     public record FileResponse(
         Guid Id, string FileName, string ContentType, long SizeBytes, DateTime CreatedAt, DateTime UpdatedAt);
 
-
-
+    public record FileUrlResponse(string Url);
+    public record RenameFileRequest([Required, StringLength(255)] string FileName);
 }
