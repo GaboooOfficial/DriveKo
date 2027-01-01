@@ -4,5 +4,5 @@ export default function Logo() {
       <img src="/favicon.svg" alt="" width="34" height="34" />
       DriveKo
     </span>
-  )
+  );
 }

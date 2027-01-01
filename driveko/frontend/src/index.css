@@ -14,7 +14,7 @@
   --red: #b3261e;
   --red-soft: #fdecea;
 
-  font-family: 'Figtree Variable', system-ui, 'Segoe UI', sans-serif;
+  font-family: "Figtree Variable", system-ui, "Segoe UI", sans-serif;
   line-height: 1.45;
   color: var(--text);
   background: #fff;
@@ -139,7 +139,7 @@ button.link {
   border-radius: 10px;
 }
 
-.icon-button[aria-pressed='true'] {
+.icon-button[aria-pressed="true"] {
   background: var(--green-soft);
 }
 
@@ -373,7 +373,7 @@ form {
   background: var(--green-soft);
 }
 
-.filters button[aria-pressed='true'] {
+.filters button[aria-pressed="true"] {
   color: #fff;
   background: var(--green);
 }
@@ -573,7 +573,7 @@ progress::-moz-progress-bar {
 
 /* Makes the whole card or row clickable. */
 .file-name::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
@@ -632,7 +632,7 @@ progress::-moz-progress-bar {
 
 .grid .file-size::after,
 .file-list .file-size::after {
-  content: ', ';
+  content: ", ";
 }
 
 .grid .more {
