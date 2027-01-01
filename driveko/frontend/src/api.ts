@@ -162,6 +162,18 @@ export async function getFileUrl(id: string, download: boolean): Promise<string>
   return url
 }
 
+const viewUrls = new Map<string, { url: Promise<string>; madeAt: number }>()
+
+/** A link that shows the file. It is reused for 8 minutes, because links stop working after 10. */
+export function getViewUrl(id: string): Promise<string> {
+  const saved = viewUrls.get(id)
+  if (saved && Date.now() - saved.madeAt < 8 * 60 * 1000) return saved.url
+  const url = getFileUrl(id, false)
+  viewUrls.set(id, { url, madeAt: Date.now() })
+  url.catch(() => viewUrls.delete(id))
+  return url
+}
+
 export async function uploadFile(file: File, onProgress: (percent: number) => void): Promise<StoredFile> {
   const contentType = file.type || 'application/octet-stream'
   const { uploadId, url } = await authorized<{ uploadId: string; url: string }>(

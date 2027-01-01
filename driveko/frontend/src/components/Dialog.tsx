@@ -1,7 +1,9 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 
-/** A pop-up that keeps focus inside it. Esc closes it. */
-export default function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+type Props = { title: string; className?: string; onClose: () => void; children: ReactNode }
+
+/** A pop-up that keeps focus inside it. Esc closes it. The children show the title. */
+export default function Dialog({ title, className, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -14,12 +16,12 @@ export default function Dialog({ title, onClose, children }: { title: string; on
     <dialog
       ref={ref}
       aria-label={title}
+      className={className}
       onCancel={(event) => {
         event.preventDefault()
         onClose()
       }}
     >
-      <h2>{title}</h2>
       {children}
     </dialog>
   )

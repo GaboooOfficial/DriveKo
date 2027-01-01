@@ -12,9 +12,10 @@ export default function RenameDialog({ file, onClose, onRenamed }: Props) {
 
   return (
     <Dialog title="Rename file" onClose={onClose}>
+      <h2>Rename file</h2>
       <form onSubmit={onSubmit}>
         <Field
-          label="File name"
+          label="New name"
           name="fileName"
           defaultValue={file.fileName}
           maxLength={255}
@@ -30,7 +31,7 @@ export default function RenameDialog({ file, onClose, onRenamed }: Props) {
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="dialog-actions">
           <button type="button" onClick={onClose}>Cancel</button>
-          <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Rename'}</button>
+          <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save name'}</button>
         </div>
       </form>
     </Dialog>

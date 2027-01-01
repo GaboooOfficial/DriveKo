@@ -10,7 +10,7 @@ export default function LoginPage() {
   )
 
   return (
-    <AuthLayout title="Log in">
+    <AuthLayout title="Welcome back" intro="Log in to see your files.">
       <form onSubmit={onSubmit}>
         <Field label="Email" name="email" type="email" autoComplete="username" maxLength={254} error={fields.email} />
         <Field
@@ -25,7 +25,7 @@ export default function LoginPage() {
         <button className="primary" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
       </form>
       <p><Link to="/forgot-password">Forgot your password?</Link></p>
-      <p>New here? <Link to="/register">Create an account</Link></p>
+      <p>New to DriveKo? <Link to="/register">Create a free account</Link></p>
     </AuthLayout>
   )
 }

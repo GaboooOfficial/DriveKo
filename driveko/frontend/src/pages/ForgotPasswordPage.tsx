@@ -26,8 +26,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <AuthLayout title="Reset your password">
-      <p>Enter your email and we'll send you a link to set a new password.</p>
+    <AuthLayout title="Reset your password" intro="Enter your email and we'll send you a link to set a new password.">
       <form onSubmit={onSubmit}>
         <Field label="Email" name="email" type="email" autoComplete="username" maxLength={254} error={fields.email} />
         {error && <p className="form-error" role="alert">{error}</p>}
