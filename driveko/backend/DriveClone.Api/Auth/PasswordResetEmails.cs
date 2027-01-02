@@ -48,11 +48,21 @@ public class PasswordResetEmails(
         {
             sender = new { name = "DriveKo", email = Setting("Brevo:SenderEmail") },
             to = new[] { new { email = email.To } },
-            subject = "Reset your password",
+            subject = "Reset your DriveKo password",
             htmlContent = $"""
-                <p>Hi {WebUtility.HtmlEncode(email.FirstName)},</p>
-                <p><a href="{WebUtility.HtmlEncode(link)}">Choose a new password</a></p>
-                <p>This link works once and expires in 30 minutes. If you did not ask for it, ignore this email.</p>
+                <div style="background:#f1f6f4; padding:32px 16px; font-family:Arial, Helvetica, sans-serif; color:#17211e;">
+                  <div style="max-width:480px; margin:0 auto; background:#ffffff; border-radius:12px; padding:32px;">
+                    <p style="margin:0 0 24px; font-size:22px; font-weight:bold; color:#0b6e5f;">DriveKo</p>
+                    <h1 style="margin:0 0 16px; font-size:22px;">Reset your password</h1>
+                    <p style="margin:0 0 16px; font-size:16px; line-height:1.5;">Hi {WebUtility.HtmlEncode(email.FirstName)},</p>
+                    <p style="margin:0 0 24px; font-size:16px; line-height:1.5;">We received a request to reset the password for your DriveKo account. Click the button to choose a new one.</p>
+                    <p style="margin:0 0 24px;">
+                      <a href="{WebUtility.HtmlEncode(link)}" style="display:inline-block; background:#0b6e5f; color:#ffffff; padding:14px 24px; border-radius:8px; font-size:16px; font-weight:bold; text-decoration:none;">Choose a new password</a>
+                    </p>
+                    <p style="margin:0 0 16px; font-size:14px; line-height:1.5; color:#56645f;">This link works once and expires in 30 minutes.</p>
+                    <p style="margin:0; font-size:14px; line-height:1.5; color:#56645f;">If you didn't ask for this, you can ignore this email. Your password won't change.</p>
+                  </div>
+                </div>
                 """
         });
 
