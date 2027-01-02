@@ -1,0 +1,9 @@
+# Files the build doesn't need, or must not copy.
+.git
+**/node_modules
+**/dist
+**/bin
+**/obj
+**/.vs
+**/.vscode
+**/.env*

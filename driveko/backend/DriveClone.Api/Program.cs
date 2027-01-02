@@ -46,7 +46,9 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy(AuthEndpoints.RateLimitPolicy, http =>
         RateLimitPartition.GetFixedWindowLimiter(
-            http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+// On Render, the visitor's address is in this header. On your laptop, it comes from the connection.
+http.Request.Headers["CF-Connecting-IP"].FirstOrDefault()
+    ?? http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
 });
 
@@ -114,5 +116,15 @@ if (app.Environment.IsDevelopment())
         }
     });
 }
+// The live site: serves the React app from wwwroot, which the Dockerfile fills.
+var webFiles = new StaticFileOptions
+{
+    // Files in /assets get a new name when they change, so browsers can keep them.
+    OnPrepareResponse = file => file.Context.Response.Headers.CacheControl =
+        file.Context.Request.Path.StartsWithSegments("/assets") ? "public, max-age=31536000, immutable" : "no-cache"
+};
+app.UseStaticFiles(webFiles);
+app.MapFallback("/api/{*path}", () => Results.NotFound());
+app.MapFallbackToFile("index.html", webFiles); // Pages such as /reset-password.
 
 app.Run();
