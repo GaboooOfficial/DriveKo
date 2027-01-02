@@ -2,11 +2,17 @@
 
 A small Google Drive clone. Users create an account, then upload, view, download, rename and delete their own files.
 
+**Live site:** https://driveko.onrender.com
+
+The site sleeps when nobody uses it, so the first visit can take about a minute.
+
 ## Features
 
 - Register, log in, log out and reset a forgotten password by email
-- Upload files up to 100 MB, with a progress bar
-- View, download, rename and delete files
+- Upload files up to 100 MB each, by choosing them or by drag and drop
+- View photos, videos, PDFs and text files in the browser
+- Download, rename and delete files
+- Search, filter by type, and switch between cards and a list
 - Each user sees only their own files
 - Works on laptops and phones
 
@@ -19,12 +25,14 @@ A small Google Drive clone. Users create an account, then upload, view, download
 | Database | Postgres on Supabase |
 | File storage | Cloudflare R2 |
 | Email | Brevo |
+| Hosting | Docker on Render |
 
 ## How it works
 
 - **Files go straight from the browser to R2.** The API creates a temporary upload link, then checks the file in R2 and saves its details in the database.
 - **Passwords are salted and hashed.** The real password is never stored.
 - **Logins use two tokens.** The access token lasts 15 minutes and stays in memory. The refresh token lasts 7 days, is kept in an HttpOnly cookie, and works once.
+- **One server runs the live site.** The API also serves the React app, so both share one address.
 
 ## Run it on your computer
 
@@ -89,6 +97,29 @@ npm run dev
 
 Open http://localhost:5173.
 
+## Deploy it
+
+The `Dockerfile` builds the frontend and the API into one image. These steps use [Render](https://render.com), which deploys again on every push to `main`.
+
+1. **Create the tables** in the database, as in step 3 above. The laptop and the live site can share one database.
+2. **Create a Web Service** on Render from this repository. Set Language to **Docker**, leave Root Directory empty, and set the Health Check Path to `/api/health`.
+3. **Add these environment variables.** Each name has two underscores.
+
+   | Name | Value |
+   |---|---|
+   | `ConnectionStrings__Database` | The database connection string |
+   | `Jwt__Key` | A new random key of at least 32 characters |
+   | `R2__Endpoint` | `https://ACCOUNT_ID.r2.cloudflarestorage.com` |
+   | `R2__BucketName` | The bucket's name |
+   | `R2__AccessKeyId`, `R2__SecretAccessKey` | The R2 keys |
+   | `Brevo__ApiKey`, `Brevo__SenderEmail` | The Brevo key and sender |
+   | `App__Url` | The live address, with no `/` at the end |
+
+4. **Allow uploads.** Add the live address to `AllowedOrigins` in the R2 CORS policy.
+5. **Allow emails.** In Render, open **Connect**, then **Outbound**, and add those addresses to Brevo's **Authorized IPs**.
+
+`/api/health` on the live address should show `"database":"connected"`.
+
 ## API
 
 File requests need an access token: `Authorization: Bearer <token>`.
@@ -112,6 +143,7 @@ File requests need an access token: `Authorization: Bearer <token>`.
 ## Project layout
 
 ```
+Dockerfile                  builds the live site
 driveko/
   backend/DriveClone.Api/   the API
     Auth/                   accounts, logins and password resets
